@@ -4,13 +4,22 @@ Custom ImmortalWrt x86/64 firmware builds. See Releases for downloads.
 
 ## Spec
 
+Two variants in every Release, both with the rootfs partition expanded
+by 2 GiB (upstream default + 2048 MiB; 25.12.2: 300 + 2048 = 2348 MiB):
+
+- **Plugin version** (no suffix): PassWall, OpenClash, HomeProxy, Docker
+  (dockerman + docker + dockerd + docker-compose), plus all zh-cn LuCI
+  language packs for the installed components (base, firewall,
+  package-manager, PassWall, HomeProxy, dockerman; OpenClash ships its
+  own Chinese UI)
+- **Pure version** (`-pure` suffix): official default packages only, no
+  added plugins; the only change from upstream is the +2 GiB rootfs
+  expansion. About 20 MB per file; install plugins online after
+  flashing if needed
+
+Common to both:
+
 - Target: x86/64, profile `generic`, built with the official ImageBuilder
-- Included: PassWall, OpenClash, HomeProxy, Docker
-  (dockerman + docker + dockerd + docker-compose)
-- All zh-cn LuCI language packs for the installed components
-  (base, firewall, package-manager, PassWall, HomeProxy, dockerman;
-  OpenClash ships its own Chinese UI)
-- Rootfs partition: upstream default + 2 GiB (25.12.2: 300 + 2048 = 2348 MiB)
 - Only combined `.img.gz` images (ext4/squashfs x UEFI/Legacy BIOS);
   no VM images, no ISO
 - Default login: 192.168.1.1, user `root`, no password

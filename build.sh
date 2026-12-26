@@ -9,6 +9,9 @@
 #   - rootfs partition = upstream default + 2 GiB (25.12.2: 300 + 2048 = 2348 MiB)
 #   - only combined .img.gz images (ext4/squashfs x UEFI/Legacy BIOS);
 #     no VM images (qcow2/vdi/vmdk/vhdx), no ISO, no rootfs tarball
+#   - plus a "pure" variant: official default packages only, no added
+#     plugins, same +2 GiB rootfs expansion, files named *-pure.img.gz
+#     (about 20 MB; install plugins online after flashing if needed)
 #
 # Usage: ./build.sh <version> [output-dir]
 set -euo pipefail
@@ -49,7 +52,14 @@ sed -i -E \
   -e 's/^CONFIG_TARGET_ROOTFS_TARGZ=y/# CONFIG_TARGET_ROOTFS_TARGZ is not set/' \
   .config
 
+echo "Building plugin version ..."
 make image PROFILE=generic ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE}" PACKAGES="${PACKAGES}"
+
+# Pure version: official default packages only, no added plugins,
+# same rootfs expansion. Built into a separate output directory.
+echo "Building pure version (no added plugins) ..."
+make image PROFILE=generic ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE}" PACKAGES="" \
+  BIN_DIR="${WORK}/pure-bin"
 
 cd bin/targets/x86/64
 
@@ -71,21 +81,38 @@ if [ "${#IMAGES[@]}" -ne 4 ]; then
 fi
 
 cp "${IMAGES[@]}" "${MANIFEST}" "${OUT}/"
+
+# Pure images get a -pure suffix so they can sit in the same Release.
+PURE_MANIFEST_SRC="${WORK}/pure-bin/immortalwrt-${VERSION}-x86-64-generic.manifest"
+for pkg in luci-app-passwall luci-app-openclash luci-app-homeproxy \
+           luci-app-dockerman docker dockerd; do
+  if grep -q "^${pkg} - " "${PURE_MANIFEST_SRC}"; then
+    echo "ERROR: ${pkg} unexpectedly present in pure manifest" >&2
+    exit 1
+  fi
+done
+PURE_IMAGES=("${WORK}/pure-bin/immortalwrt-${VERSION}-x86-64-generic-"*-combined*.img.gz)
+if [ "${#PURE_IMAGES[@]}" -ne 4 ]; then
+  echo "ERROR: expected 4 pure combined .img.gz images, got ${#PURE_IMAGES[@]}" >&2
+  exit 1
+fi
+for img in "${PURE_IMAGES[@]}"; do
+  base="$(basename "${img}" .img.gz)"
+  cp "${img}" "${OUT}/${base}-pure.img.gz"
+done
+cp "${PURE_MANIFEST_SRC}" "${OUT}/immortalwrt-${VERSION}-x86-64-generic-pure.manifest"
 cd "${OUT}"
 sha256sum immortalwrt-"${VERSION}"-x86-64-generic-*-combined*.img.gz > sha256sums.txt
 
-{
-  echo "Custom ImmortalWrt **${VERSION}** firmware for x86/64 (built with the official ImageBuilder)."
-  echo
-  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman; OpenClash ships its own Chinese UI)."
-  echo
-  echo "**Rootfs partition:** ${ROOTFS_PARTSIZE} MiB (default ${DEFAULT_ROOTFS} MiB + 2 GiB)."
-  echo
-  echo "**Default login:** 192.168.1.1, user \`root\`, no password (set one immediately)."
-  echo
+print_table() {
+  # $1 = "plugin" or "pure"
   echo "| File | Filesystem | Boot | SHA256 |"
   echo "| --- | --- | --- | --- |"
   while read -r hash file; do
+    case "${file}" in
+      *-pure.img.gz) [ "$1" = "pure" ] || continue ;;
+      *)             [ "$1" = "plugin" ] || continue ;;
+    esac
     case "${file}" in
       *ext4*efi*)    fs="ext4";     boot="UEFI" ;;
       *ext4*)        fs="ext4";     boot="Legacy BIOS" ;;
@@ -95,10 +122,30 @@ sha256sum immortalwrt-"${VERSION}"-x86-64-generic-*-combined*.img.gz > sha256sum
     esac
     echo "| ${file} | ${fs} | ${boot} | \`${hash}\` |"
   done < sha256sums.txt
+}
+
+{
+  echo "Custom ImmortalWrt **${VERSION}** firmware for x86/64 (built with the official ImageBuilder). Two variants, both with the rootfs partition expanded by 2 GiB."
+  echo
+  echo "**Rootfs partition (both variants):** ${ROOTFS_PARTSIZE} MiB (default ${DEFAULT_ROOTFS} MiB + 2 GiB)."
+  echo
+  echo "**Default login:** 192.168.1.1, user \`root\`, no password (set one immediately)."
+  echo
+  echo "## Plugin version"
+  echo
+  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman; OpenClash ships its own Chinese UI)."
+  echo
+  print_table plugin
+  echo
+  echo "## Pure version (\`-pure\` files)"
+  echo
+  echo "Official default packages only, no added plugins; the only change from upstream is the +2 GiB rootfs expansion. About 20 MB per file. Install PassWall/OpenClash/HomeProxy/Docker online after flashing if needed."
+  echo
+  print_table pure
   echo
   echo "Notes:"
   echo
-  echo "- Only enable one proxy app at a time."
+  echo "- Only enable one proxy app at a time (plugin version)."
   echo "- Writing the combined image rewrites the whole disk partition table. Back up any extra partitions (e.g. /opt Docker data) and configs first."
   echo "- Upgrading from 23.05.x: do not keep settings across the two major versions (opkg -> apk); flash clean and restore configs manually."
 } > RELEASE_NOTES.md
