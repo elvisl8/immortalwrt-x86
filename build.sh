@@ -12,6 +12,8 @@
 #   - plus a "pure" variant: official default packages only, no added
 #     plugins, same +2 GiB rootfs expansion, files named *-pure.img.gz
 #     (about 20 MB; install plugins online after flashing if needed)
+#   - default LAN IP 192.168.5.1 (both variants, via uci-defaults;
+#     applies on fresh flash / factory reset, not when keeping settings)
 #
 # Usage: ./build.sh <version> [output-dir]
 set -euo pipefail
@@ -52,14 +54,25 @@ sed -i -E \
   -e 's/^CONFIG_TARGET_ROOTFS_TARGZ=y/# CONFIG_TARGET_ROOTFS_TARGZ is not set/' \
   .config
 
+# Default LAN IP 192.168.5.1 on fresh flash / factory reset.
+mkdir -p "${WORK}/files/etc/uci-defaults"
+cat > "${WORK}/files/etc/uci-defaults/99-default-lan-ip" <<'EOF'
+#!/bin/sh
+uci -q set network.lan.ipaddr='192.168.5.1'
+uci -q commit network
+exit 0
+EOF
+chmod +x "${WORK}/files/etc/uci-defaults/99-default-lan-ip"
+
 echo "Building plugin version ..."
-make image PROFILE=generic ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE}" PACKAGES="${PACKAGES}"
+make image PROFILE=generic ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE}" \
+  PACKAGES="${PACKAGES}" FILES="${WORK}/files"
 
 # Pure version: official default packages only, no added plugins,
 # same rootfs expansion. Built into a separate output directory.
 echo "Building pure version (no added plugins) ..."
 make image PROFILE=generic ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE}" PACKAGES="" \
-  BIN_DIR="${WORK}/pure-bin"
+  FILES="${WORK}/files" BIN_DIR="${WORK}/pure-bin"
 
 cd bin/targets/x86/64
 
@@ -129,7 +142,7 @@ print_table() {
   echo
   echo "**Rootfs partition (both variants):** ${ROOTFS_PARTSIZE} MiB (default ${DEFAULT_ROOTFS} MiB + 2 GiB)."
   echo
-  echo "**Default login:** 192.168.1.1, user \`root\`, no password (set one immediately)."
+  echo "**Default login:** 192.168.5.1, user \`root\`, no password (set one immediately)."
   echo
   echo "## Plugin version"
   echo

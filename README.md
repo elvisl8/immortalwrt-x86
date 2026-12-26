@@ -22,7 +22,9 @@ Common to both:
 - Target: x86/64, profile `generic`, built with the official ImageBuilder
 - Only combined `.img.gz` images (ext4/squashfs x UEFI/Legacy BIOS);
   no VM images, no ISO
-- Default login: 192.168.1.1, user `root`, no password
+- Default login: 192.168.5.1, user `root`, no password
+  (LAN IP set via uci-defaults; applies on fresh flash / factory
+  reset, not when keeping settings on upgrade)
 
 ## Automation
 
