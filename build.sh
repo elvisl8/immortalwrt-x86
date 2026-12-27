@@ -62,14 +62,24 @@ sed -i -E \
 # apk packages (standard build, x86_64) into the ImageBuilder package
 # directory. apk repositories expect canonical <name>-<version>.apk
 # filenames, so index once, read versions back, rename, re-index.
-DDNSTO_BASE="http://fw.koolcenter.com/binary/ddnsto/openwrt"
-DDNSTO_VERSION="$(curl -fsSL "${DDNSTO_BASE}/VERSION" | tr -d '[:space:]')"
+DDNSTO_BASE="https://fw.koolcenter.com/binary/ddnsto/openwrt"
+DDNSTO_VERSION="$(curl -fsSL --retry 3 "${DDNSTO_BASE}/VERSION" | tr -d '[:space:]')"
 echo "Fetching DDNSTO ${DDNSTO_VERSION} apk packages ..."
-curl -fsSL "${DDNSTO_BASE}/standard-apk/${DDNSTO_VERSION}/ddnsto_x86_64.apk" \
+curl -fsSL --retry 3 "${DDNSTO_BASE}/standard-apk/${DDNSTO_VERSION}/ddnsto_x86_64.apk" \
   -o packages/ddnsto_x86_64.apk
-curl -fsSL "${DDNSTO_BASE}/luci-app-ddnsto.apk" -o packages/luci-app-ddnsto.apk
-curl -fsSL "${DDNSTO_BASE}/luci-i18n-ddnsto-zh-cn.apk" \
+curl -fsSL --retry 3 "${DDNSTO_BASE}/luci-app-ddnsto.apk" -o packages/luci-app-ddnsto.apk
+curl -fsSL --retry 3 "${DDNSTO_BASE}/luci-i18n-ddnsto-zh-cn.apk" \
   -o packages/luci-i18n-ddnsto-zh-cn.apk
+# A fresh ImageBuilder has no local apk signing key yet (it is normally
+# generated during make image); package_index signing fails without it.
+if [ ! -s keys/local-private-key.pem ] || [ ! -s keys/local-public-key.pem ]; then
+  staging_dir/host/bin/openssl ecparam -name prime256v1 -genkey -noout \
+    -out keys/local-private-key.pem
+  sed -i '1s/^/untrusted comment: Local build key\n/' keys/local-private-key.pem
+  staging_dir/host/bin/openssl ec -in keys/local-private-key.pem -pubout \
+    > keys/local-public-key.pem
+  sed -i '1s/^/untrusted comment: Local build key\n/' keys/local-public-key.pem
+fi
 make package_index
 APK_BIN="staging_dir/host/bin/apk"
 APK_ROOT="${WORK}/apk-root"
