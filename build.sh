@@ -3,7 +3,9 @@
 #
 # Spec (2026-12-26):
 #   - target x86/64, profile generic
-#   - PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose)
+#   - PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose),
+#     Docker CE LuCI app (luci-app-docker), DDNSTO (official linkease apk
+#     packages fetched at build time; not in the ImmortalWrt feed)
 #   - all zh-cn LuCI language packs for the installed components
 #     (OpenClash ships its own Chinese UI and has no separate i18n package)
 #   - rootfs partition = upstream default + 2 GiB (25.12.2: 300 + 2048 = 2348 MiB)
@@ -25,10 +27,12 @@ BASE="https://downloads.immortalwrt.org/releases/${VERSION}/targets/x86/64"
 IB_FILE="immortalwrt-imagebuilder-${VERSION}-x86-64.Linux-x86_64.tar.zst"
 
 PACKAGES="luci-app-passwall luci-app-openclash luci-app-homeproxy luci-app-dockerman"
-PACKAGES="${PACKAGES} docker dockerd docker-compose"
+PACKAGES="${PACKAGES} docker dockerd docker-compose luci-app-docker"
+PACKAGES="${PACKAGES} ddnsto luci-app-ddnsto luci-compat luci-lua-runtime"
 PACKAGES="${PACKAGES} luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn"
 PACKAGES="${PACKAGES} luci-i18n-package-manager-zh-cn luci-i18n-passwall-zh-cn"
 PACKAGES="${PACKAGES} luci-i18n-homeproxy-zh-cn luci-i18n-dockerman-zh-cn"
+PACKAGES="${PACKAGES} luci-i18n-docker-zh-cn luci-i18n-ddnsto-zh-cn"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
@@ -53,6 +57,39 @@ sed -i -E \
   -e 's/^CONFIG_(ISO|QCOW2|VDI|VMDK|VHDX)_IMAGES=y/# CONFIG_\1_IMAGES is not set/' \
   -e 's/^CONFIG_TARGET_ROOTFS_TARGZ=y/# CONFIG_TARGET_ROOTFS_TARGZ is not set/' \
   .config
+
+# DDNSTO is not in the ImmortalWrt feed; fetch the official linkease
+# apk packages (standard build, x86_64) into the ImageBuilder package
+# directory. apk repositories expect canonical <name>-<version>.apk
+# filenames, so index once, read versions back, rename, re-index.
+DDNSTO_BASE="http://fw.koolcenter.com/binary/ddnsto/openwrt"
+DDNSTO_VERSION="$(curl -fsSL "${DDNSTO_BASE}/VERSION" | tr -d '[:space:]')"
+echo "Fetching DDNSTO ${DDNSTO_VERSION} apk packages ..."
+curl -fsSL "${DDNSTO_BASE}/standard-apk/${DDNSTO_VERSION}/ddnsto_x86_64.apk" \
+  -o packages/ddnsto_x86_64.apk
+curl -fsSL "${DDNSTO_BASE}/luci-app-ddnsto.apk" -o packages/luci-app-ddnsto.apk
+curl -fsSL "${DDNSTO_BASE}/luci-i18n-ddnsto-zh-cn.apk" \
+  -o packages/luci-i18n-ddnsto-zh-cn.apk
+make package_index
+APK_BIN="staging_dir/host/bin/apk"
+APK_ROOT="${WORK}/apk-root"
+mkdir -p "${APK_ROOT}"
+"${APK_BIN}" --root "${APK_ROOT}" add --initdb --allow-untrusted > /dev/null
+for pair in "ddnsto ddnsto_x86_64.apk" \
+            "luci-app-ddnsto luci-app-ddnsto.apk" \
+            "luci-i18n-ddnsto-zh-cn luci-i18n-ddnsto-zh-cn.apk"; do
+  set -- ${pair}
+  pkg_version="$("${APK_BIN}" --root "${APK_ROOT}" --allow-untrusted \
+    --repository packages/packages.adb query --format json "$1" \
+    | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)"
+  if [ -z "${pkg_version}" ]; then
+    echo "ERROR: could not read version of $1 from package index" >&2
+    exit 1
+  fi
+  mv "packages/$2" "packages/$1-${pkg_version}.apk"
+  echo "DDNSTO package: $1 ${pkg_version}"
+done
+make package_index
 
 # Default LAN IP 192.168.5.1 on fresh flash / factory reset.
 mkdir -p "${WORK}/files/etc/uci-defaults"
@@ -79,10 +116,12 @@ cd bin/targets/x86/64
 # Verify every required package really landed in the image manifest.
 MANIFEST="immortalwrt-${VERSION}-x86-64-generic.manifest"
 for pkg in luci-app-passwall luci-app-openclash luci-app-homeproxy luci-app-dockerman \
-           docker dockerd docker-compose \
+           docker dockerd docker-compose luci-app-docker \
+           ddnsto luci-app-ddnsto \
            luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn \
            luci-i18n-package-manager-zh-cn luci-i18n-passwall-zh-cn \
-           luci-i18n-homeproxy-zh-cn luci-i18n-dockerman-zh-cn; do
+           luci-i18n-homeproxy-zh-cn luci-i18n-dockerman-zh-cn \
+           luci-i18n-docker-zh-cn luci-i18n-ddnsto-zh-cn; do
   grep -q "^${pkg} - " "${MANIFEST}" || { echo "ERROR: ${pkg} missing from manifest" >&2; exit 1; }
 done
 
@@ -98,7 +137,8 @@ cp "${IMAGES[@]}" "${MANIFEST}" "${OUT}/"
 # Pure images get a -pure suffix so they can sit in the same Release.
 PURE_MANIFEST_SRC="${WORK}/pure-bin/immortalwrt-${VERSION}-x86-64-generic.manifest"
 for pkg in luci-app-passwall luci-app-openclash luci-app-homeproxy \
-           luci-app-dockerman docker dockerd; do
+           luci-app-dockerman luci-app-docker ddnsto luci-app-ddnsto \
+           docker dockerd; do
   if grep -q "^${pkg} - " "${PURE_MANIFEST_SRC}"; then
     echo "ERROR: ${pkg} unexpectedly present in pure manifest" >&2
     exit 1
@@ -146,7 +186,7 @@ print_table() {
   echo
   echo "## Plugin version"
   echo
-  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman; OpenClash ships its own Chinese UI)."
+  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), Docker CE LuCI app, DDNSTO, all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman, Docker CE, DDNSTO; OpenClash ships its own Chinese UI)."
   echo
   print_table plugin
   echo

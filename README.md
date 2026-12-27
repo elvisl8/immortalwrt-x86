@@ -8,10 +8,12 @@ Two variants in every Release, both with the rootfs partition expanded
 by 2 GiB (upstream default + 2048 MiB; 25.12.2: 300 + 2048 = 2348 MiB):
 
 - **Plugin version** (no suffix): PassWall, OpenClash, HomeProxy, Docker
-  (dockerman + docker + dockerd + docker-compose), plus all zh-cn LuCI
-  language packs for the installed components (base, firewall,
-  package-manager, PassWall, HomeProxy, dockerman; OpenClash ships its
-  own Chinese UI)
+  (dockerman + docker + dockerd + docker-compose), Docker CE LuCI app,
+  DDNSTO, plus all zh-cn LuCI language packs for the installed
+  components (base, firewall, package-manager, PassWall, HomeProxy,
+  dockerman, Docker CE, DDNSTO; OpenClash ships its own Chinese UI).
+  DDNSTO is not in the ImmortalWrt feed; `build.sh` fetches the
+  official linkease apk packages at build time
 - **Pure version** (`-pure` suffix): official default packages only, no
   added plugins; the only change from upstream is the +2 GiB rootfs
   expansion. About 20 MB per file; install plugins online after
