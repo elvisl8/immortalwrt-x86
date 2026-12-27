@@ -5,7 +5,8 @@
 #   - target x86/64, profile generic
 #   - PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose),
 #     Docker CE LuCI app (luci-app-docker), DDNSTO (official linkease apk
-#     packages fetched at build time; not in the ImmortalWrt feed)
+#     packages fetched at build time; not in the ImmortalWrt feed),
+#     OpenSSH SFTP server, Argon theme, ttyd, DiskMan, ZeroTier
 #   - all zh-cn LuCI language packs for the installed components
 #     (OpenClash ships its own Chinese UI and has no separate i18n package)
 #   - rootfs partition = upstream default + 2 GiB (25.12.2: 300 + 2048 = 2348 MiB)
@@ -29,10 +30,14 @@ IB_FILE="immortalwrt-imagebuilder-${VERSION}-x86-64.Linux-x86_64.tar.zst"
 PACKAGES="luci-app-passwall luci-app-openclash luci-app-homeproxy luci-app-dockerman"
 PACKAGES="${PACKAGES} docker dockerd docker-compose luci-app-docker"
 PACKAGES="${PACKAGES} ddnsto luci-app-ddnsto luci-compat luci-lua-runtime"
+PACKAGES="${PACKAGES} openssh-sftp-server luci-theme-argon luci-app-ttyd"
+PACKAGES="${PACKAGES} luci-app-diskman zerotier luci-app-zerotier"
 PACKAGES="${PACKAGES} luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn"
 PACKAGES="${PACKAGES} luci-i18n-package-manager-zh-cn luci-i18n-passwall-zh-cn"
 PACKAGES="${PACKAGES} luci-i18n-homeproxy-zh-cn luci-i18n-dockerman-zh-cn"
 PACKAGES="${PACKAGES} luci-i18n-docker-zh-cn luci-i18n-ddnsto-zh-cn"
+PACKAGES="${PACKAGES} luci-i18n-argon-config-zh-cn luci-i18n-ttyd-zh-cn"
+PACKAGES="${PACKAGES} luci-i18n-diskman-zh-cn luci-i18n-zerotier-zh-cn"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
@@ -134,11 +139,14 @@ cd bin/targets/x86/64
 MANIFEST="immortalwrt-${VERSION}-x86-64-generic.manifest"
 for pkg in luci-app-passwall luci-app-openclash luci-app-homeproxy luci-app-dockerman \
            docker dockerd docker-compose luci-app-docker \
-           ddnsto luci-app-ddnsto \
+           ddnsto luci-app-ddnsto openssh-sftp-server luci-theme-argon \
+           luci-app-ttyd luci-app-diskman zerotier luci-app-zerotier \
            luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn \
            luci-i18n-package-manager-zh-cn luci-i18n-passwall-zh-cn \
            luci-i18n-homeproxy-zh-cn luci-i18n-dockerman-zh-cn \
-           luci-i18n-docker-zh-cn luci-i18n-ddnsto-zh-cn; do
+           luci-i18n-docker-zh-cn luci-i18n-ddnsto-zh-cn \
+           luci-i18n-argon-config-zh-cn luci-i18n-ttyd-zh-cn \
+           luci-i18n-diskman-zh-cn luci-i18n-zerotier-zh-cn; do
   grep -q "^${pkg} - " "${MANIFEST}" || { echo "ERROR: ${pkg} missing from manifest" >&2; exit 1; }
 done
 
@@ -155,6 +163,8 @@ cp "${IMAGES[@]}" "${MANIFEST}" "${OUT}/"
 PURE_MANIFEST_SRC="${WORK}/pure-bin/immortalwrt-${VERSION}-x86-64-generic.manifest"
 for pkg in luci-app-passwall luci-app-openclash luci-app-homeproxy \
            luci-app-dockerman luci-app-docker ddnsto luci-app-ddnsto \
+           openssh-sftp-server luci-theme-argon luci-app-ttyd \
+           luci-app-diskman zerotier luci-app-zerotier \
            docker dockerd; do
   if grep -q "^${pkg} - " "${PURE_MANIFEST_SRC}"; then
     echo "ERROR: ${pkg} unexpectedly present in pure manifest" >&2
@@ -203,7 +213,7 @@ print_table() {
   echo
   echo "## Plugin version"
   echo
-  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), Docker CE LuCI app, DDNSTO, all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman, Docker CE, DDNSTO; OpenClash ships its own Chinese UI)."
+  echo "**Included:** PassWall, OpenClash, HomeProxy, Docker (dockerman + docker + dockerd + docker-compose), Docker CE LuCI app, DDNSTO, OpenSSH SFTP server, Argon theme, ttyd, DiskMan, ZeroTier, all zh-cn LuCI language packs for the installed components (base, firewall, package-manager, PassWall, HomeProxy, dockerman, Docker CE, DDNSTO, Argon config, ttyd, DiskMan, ZeroTier; OpenClash ships its own Chinese UI)."
   echo
   print_table plugin
   echo
