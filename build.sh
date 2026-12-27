@@ -84,12 +84,19 @@ make package_index
 APK_BIN="staging_dir/host/bin/apk"
 APK_ROOT="${WORK}/apk-root"
 mkdir -p "${APK_ROOT}"
-"${APK_BIN}" --root "${APK_ROOT}" add --initdb --allow-untrusted > /dev/null
+# apk refuses to create a database as non-root without --usermode
+# (GitHub runners are non-root), and refuses --usermode as root.
+APK_USERMODE=""
+if [ "$(id -u)" -ne 0 ]; then
+  APK_USERMODE="--usermode"
+fi
+"${APK_BIN}" --root "${APK_ROOT}" ${APK_USERMODE} add --initdb \
+  --allow-untrusted > /dev/null
 for pair in "ddnsto ddnsto_x86_64.apk" \
             "luci-app-ddnsto luci-app-ddnsto.apk" \
             "luci-i18n-ddnsto-zh-cn luci-i18n-ddnsto-zh-cn.apk"; do
   set -- ${pair}
-  pkg_version="$("${APK_BIN}" --root "${APK_ROOT}" --allow-untrusted \
+  pkg_version="$("${APK_BIN}" --root "${APK_ROOT}" ${APK_USERMODE} --allow-untrusted \
     --repository packages/packages.adb query --format json "$1" \
     | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)"
   if [ -z "${pkg_version}" ]; then
