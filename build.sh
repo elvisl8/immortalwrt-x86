@@ -90,13 +90,13 @@ APK_USERMODE=""
 if [ "$(id -u)" -ne 0 ]; then
   APK_USERMODE="--usermode"
 fi
-"${APK_BIN}" --root "${APK_ROOT}" ${APK_USERMODE} add --initdb \
+"${APK_BIN}" --root "${APK_ROOT}" add --initdb ${APK_USERMODE} \
   --allow-untrusted > /dev/null
 for pair in "ddnsto ddnsto_x86_64.apk" \
             "luci-app-ddnsto luci-app-ddnsto.apk" \
             "luci-i18n-ddnsto-zh-cn luci-i18n-ddnsto-zh-cn.apk"; do
   set -- ${pair}
-  pkg_version="$("${APK_BIN}" --root "${APK_ROOT}" ${APK_USERMODE} --allow-untrusted \
+  pkg_version="$("${APK_BIN}" --root "${APK_ROOT}" --allow-untrusted \
     --repository packages/packages.adb query --format json "$1" \
     | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)"
   if [ -z "${pkg_version}" ]; then
