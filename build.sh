@@ -209,7 +209,7 @@ print_table() {
   echo
   echo "**Rootfs partition (both variants):** ${ROOTFS_PARTSIZE} MiB (default ${DEFAULT_ROOTFS} MiB + 2 GiB)."
   echo
-  echo "**Default login:** 192.168.5.1, user \`root\`, no password (set one immediately)."
+  echo "**Default login:** 192.168.5.1, user \`root\`, no password (set one immediately). The LAN IP is set via uci-defaults and applies on fresh flash / factory reset, not when keeping settings on upgrade."
   echo
   echo "## Plugin version"
   echo
@@ -219,7 +219,7 @@ print_table() {
   echo
   echo "## Pure version (\`-pure\` files)"
   echo
-  echo "Official default packages only, no added plugins; the only change from upstream is the +2 GiB rootfs expansion. About 20 MB per file. Install PassWall/OpenClash/HomeProxy/Docker online after flashing if needed."
+  echo "Official default packages only, no added plugins; the only changes from upstream are the +2 GiB rootfs expansion and the default LAN IP above. About 20 MB per file. Install plugins online after flashing if needed."
   echo
   print_table pure
   echo
@@ -228,6 +228,7 @@ print_table() {
   echo "- Only enable one proxy app at a time (plugin version)."
   echo "- Writing the combined image rewrites the whole disk partition table. Back up any extra partitions (e.g. /opt Docker data) and configs first."
   echo "- Upgrading from 23.05.x: do not keep settings across the two major versions (opkg -> apk); flash clean and restore configs manually."
+  echo "- Automation: a scheduled workflow checks weekly for a new stable ImmortalWrt release. If this version already has a Release here, the check ends without rebuilding or overwriting it; a new Release is published only for a new upstream stable version. Existing assets are replaced only by a manual workflow run with force checked."
 } > RELEASE_NOTES.md
 
 ls -lh "${OUT}"

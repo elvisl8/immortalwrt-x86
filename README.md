@@ -17,9 +17,9 @@ by 2 GiB (upstream default + 2048 MiB; 25.12.2: 300 + 2048 = 2348 MiB):
   DDNSTO is not in the ImmortalWrt feed; `build.sh` fetches the
   official linkease apk packages at build time
 - **Pure version** (`-pure` suffix): official default packages only, no
-  added plugins; the only change from upstream is the +2 GiB rootfs
-  expansion. About 20 MB per file; install plugins online after
-  flashing if needed
+  added plugins; the only changes from upstream are the +2 GiB rootfs
+  expansion and the default LAN IP below. About 20 MB per file;
+  install plugins online after flashing if needed
 
 Common to both:
 
@@ -32,13 +32,21 @@ Common to both:
 
 ## Automation
 
-`.github/workflows/build.yml` runs every Monday ~10:23 Beijing time.
-It checks the latest stable ImmortalWrt release; if that version has no
-Release in this repo yet, it builds the firmware with `build.sh` and
-publishes it as `v<version>`. Snapshot builds are ignored.
+`.github/workflows/build.yml` runs every Monday ~10:23 Beijing time
+as a check only. It looks up the latest stable ImmortalWrt release:
+
+- If that version already has a Release in this repo, the run ends
+  there: nothing is rebuilt and the existing Release is **not**
+  overwritten.
+- Only when upstream publishes a new stable version with no Release
+  here yet does it build with `build.sh` and publish `v<version>`.
+  Older Releases stay untouched. Snapshot builds are ignored.
 
 Manual run: Actions -> "Weekly ImmortalWrt x86/64 check and build" ->
-Run workflow (optionally set a version, or force a rebuild).
+Run workflow. Without `force` it behaves like the weekly check (an
+existing Release is skipped). Checking `force` rebuilds and replaces
+the assets of the same version's Release; that is the only way an
+existing Release gets overwritten.
 
 ## Build locally
 
